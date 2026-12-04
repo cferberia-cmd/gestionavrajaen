@@ -1533,7 +1533,7 @@ function renderDashboard(){
       <span class="card-title">Evolución mensual por fase</span>
       <span class="card-subtitle">${monthLabel(allMeses[0])} → ${monthLabel(allMeses[allMeses.length-1])}</span>
     </div>
-    <div class="chart-wrap h260"><canvas id="fasesChart"></canvas></div>
+    <div style="overflow-x:auto;"><div style="position:relative;height:470px;min-width:${Math.max(allMeses.length*4*18+120,600)}px;"><canvas id="fasesChart"></canvas></div></div>
   </div>`:''}
 
   ${munArr.length?`<div class="card">
@@ -1768,20 +1768,26 @@ function renderDashboard(){
   }
 
   if(allMeses.length&&document.getElementById('fasesChart')){
+    const fasesSrc=[mesesSolicitud,mesesEnviado,mesesApr,mesesFact];
+    const metaDataFases=fasesSrc.map(src=>allMeses.map(m=>({count:src[m]?src[m].n:0,base:src[m]?src[m].base:0})));
     const c=new Chart(document.getElementById('fasesChart'),{
       type:'bar',
+      plugins:[barDualLabelsPlugin],
       data:{
         labels:allMeses.map(monthLabel),
         datasets:[
-          {label:'Solicitudes',data:allMeses.map(m=>mesesSolicitud[m]?mesesSolicitud[m].n:0),backgroundColor:'#74c69d',borderRadius:4,yAxisID:'y'},
-          {label:'Enviados a AVRA',data:allMeses.map(m=>mesesEnviado[m]?mesesEnviado[m].n:0),backgroundColor:'#457b9d',borderRadius:4,yAxisID:'y'},
-          {label:'Aprobados',data:allMeses.map(m=>mesesApr[m]?mesesApr[m].n:0),backgroundColor:'#2d6a4f',borderRadius:4,yAxisID:'y'},
-          {label:'Facturados',data:allMeses.map(m=>mesesFact[m]?mesesFact[m].n:0),backgroundColor:'#6d597a',borderRadius:4,yAxisID:'y'},
+          {label:'Solicitudes',data:allMeses.map(m=>mesesSolicitud[m]?mesesSolicitud[m].n:0),backgroundColor:'#74c69d',borderRadius:3,categoryPercentage:0.9,barPercentage:0.95,yAxisID:'y'},
+          {label:'Enviados a AVRA',data:allMeses.map(m=>mesesEnviado[m]?mesesEnviado[m].n:0),backgroundColor:'#457b9d',borderRadius:3,categoryPercentage:0.9,barPercentage:0.95,yAxisID:'y'},
+          {label:'Aprobados',data:allMeses.map(m=>mesesApr[m]?mesesApr[m].n:0),backgroundColor:'#2d6a4f',borderRadius:3,categoryPercentage:0.9,barPercentage:0.95,yAxisID:'y'},
+          {label:'Facturados',data:allMeses.map(m=>mesesFact[m]?mesesFact[m].n:0),backgroundColor:'#6d597a',borderRadius:3,categoryPercentage:0.9,barPercentage:0.95,yAxisID:'y'},
         ]
       },
       options:{responsive:true,maintainAspectRatio:false,
-        plugins:{legend:{position:'top'}},
-        scales:{ y:{grid:{color:'#e4ebe7'}} }
+        layout:{padding:{top:130}},
+        plugins:{legend:{position:'bottom'},
+          barDualLabelsPlugin:{metaData:metaDataFases,vertical:true},
+          tooltip:{callbacks:{label:ctx=>{const info=metaDataFases[ctx.datasetIndex]?.[ctx.dataIndex]||{count:0,base:0};return `${ctx.dataset.label}: ${info.count} incidencia(s) · Base: ${euro2(info.base)}`;}}}},
+        scales:{ y:{beginAtZero:true,grid:{color:'#e4ebe7'}} }
       }
     });
     charts.push(c);
