@@ -162,9 +162,13 @@ html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Inter','Sego
 .dl-pct{font-weight:700;}
 
 /* TABLE */
-.tbl-wrap{overflow-x:auto;}
+.tbl-wrap{overflow-x:scroll;overflow-y:auto;scrollbar-width:auto;scrollbar-color:var(--green-mid) var(--bg);}
+.tbl-wrap::-webkit-scrollbar{width:10px;height:10px;}
+.tbl-wrap::-webkit-scrollbar-track{background:var(--bg);border-radius:6px;}
+.tbl-wrap::-webkit-scrollbar-thumb{background:var(--green-mid);border-radius:6px;}
+.tbl-wrap::-webkit-scrollbar-thumb:hover{background:var(--green);}
 table{width:100%;border-collapse:collapse;font-size:12px;}
-thead th{text-align:left;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-ter);padding:8px 10px;border-bottom:1.5px solid var(--border);white-space:nowrap;}
+thead th{position:sticky;top:0;z-index:2;background:var(--surface);box-shadow:0 1.5px 0 var(--border);text-align:left;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-ter);padding:8px 10px;border-bottom:1.5px solid var(--border);white-space:nowrap;}
 tbody td{padding:10px;border-bottom:1px solid var(--border);vertical-align:middle;white-space:nowrap;}
 tbody tr:last-child td{border-bottom:none;}
 tbody tr:hover td{background:var(--green-bg);}
@@ -213,7 +217,8 @@ tbody tr:hover td{background:var(--green-bg);}
 .modal-hdr{display:flex;justify-content:space-between;align-items:center;padding:20px 24px;border-bottom:1.5px solid var(--border);flex-shrink:0;}
 .modal-hdr h2{font-size:15px;font-weight:700;}
 .modal-hdr-actions{display:flex;gap:8px;}
-.modal-body{overflow:auto;padding:24px;flex:1;}
+.modal-body{overflow:hidden;padding:16px 24px 24px;flex:1;display:flex;flex-direction:column;min-height:0;}
+#fichaOverlay{z-index:10020;}
 .modal-close{background:none;border:none;cursor:pointer;color:var(--text-sec);font-size:20px;padding:4px 8px;border-radius:var(--r-xs);font-family:inherit;line-height:1;}
 .modal-close:hover{background:var(--bg);}
 .ficha-section{margin-bottom:22px;}
@@ -231,7 +236,7 @@ tbody tr:hover td{background:var(--green-bg);}
   <aside class="sidebar">
     <div class="sidebar-logo">
       <div class="sidebar-logo-icon"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
-      <div><div class="sidebar-logo-text">AVRA Jaén</div><div class="sidebar-logo-sub">Serveo · Contrato</div></div>
+      <div><div class="sidebar-logo-text">AVRA Jaén</div><div class="sidebar-logo-sub">Serveo · Gestión</div></div>
     </div>
     <nav class="sidebar-nav">
       <div class="nav-label">Principal</div>
@@ -396,7 +401,7 @@ tbody tr:hover td{background:var(--green-bg);}
 <div class="overlay" id="fichaOverlay" style="display:none;">
   <div class="modal sm">
     <div class="modal-hdr"><h2 id="fichaTitle">Ficha</h2><button class="modal-close" id="fichaClose">✕</button></div>
-    <div class="modal-body" id="fichaBody"></div>
+    <div class="modal-body" id="fichaBody" style="display:block;overflow-y:auto;"></div>
   </div>
 </div>
 
@@ -961,15 +966,30 @@ function closeMapDrawer(){
   document.getElementById('mapDetailDrawer').classList.remove('open');
 }
 
+function diasNaturalesDesdeAprobacion(r){
+  if(!r||!r.fApr)return null;
+  const apr=(r.fApr instanceof Date)?r.fApr:new Date(r.fApr);
+  if(isNaN(apr.getTime()))return null;
+  const hoy=new Date();
+  const inicioHoy=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate());
+  const inicioApr=new Date(apr.getFullYear(),apr.getMonth(),apr.getDate());
+  const diff=Math.round((inicioHoy-inicioApr)/(1000*60*60*24));
+  return diff>=0?diff:0;
+}
+
 function openModal(title,rows){
   modalTitleText=title;modalRows=rows;
+  const esAprobadosSinNoProcede=title.includes('4. Presupuestos aprobados');
   document.getElementById('modalTitle').textContent=`${title} (${rows.length})`;
   if(!rows.length){document.getElementById('modalBody').innerHTML='<div class="placeholder"><strong>Sin resultados</strong></div>';document.getElementById('modalOverlay').style.display='flex';return;}
-  document.getElementById('modalBody').innerHTML=`<div class="tbl-wrap"><table><thead><tr>
+  document.getElementById('modalBody').innerHTML=`<div class="tbl-wrap" style="flex:1;min-height:0;overflow-x:scroll;overflow-y:auto;"><table><thead><tr>
     <th>Expediente</th><th>Municipio</th><th>Proveedor</th><th>Tipología</th><th>Estado</th>
     <th>F.Solicitud</th><th>F.Enviado</th><th>F.Aprobación</th>
     <th>Base SERVEO</th><th>Margen %</th><th style="text-align:right">Total</th>
-  </tr></thead><tbody>${rows.map(r=>`<tr>
+    ${esAprobadosSinNoProcede?'<th style="text-align:right">Días naturales desde aprobación</th>':''}
+  </tr></thead><tbody>${rows.map(r=>{
+    const diasApr=esAprobadosSinNoProcede?diasNaturalesDesdeAprobacion(r):null;
+    return `<tr>
     <td><span class="exp-link" data-exp="${r.exp}">${r.exp}</span></td>
     <td>${r.municipio}</td><td>${r.prov}</td><td>${r.tipologia||'—'}</td>
     <td><span class="badge" style="background:${colorForEstado(r.estado)}20;color:${colorForEstado(r.estado)}">${r.estado}</span></td>
@@ -979,11 +999,24 @@ function openModal(title,rows){
     <td>${r.base>0?euro2(r.base):'—'}</td>
     <td><strong style="color:${r.margenPct<20?'var(--danger)':'var(--green)'}">${fmtNum(r.margenPct)}%</strong></td>
     <td style="text-align:right">${r.total>0?euro2(r.total):'—'}</td>
-  </tr>`).join('')}</tbody></table></div>`;
-  document.getElementById('modalOverlay').style.display='flex';
+    ${esAprobadosSinNoProcede?`<td style="text-align:right"><strong>${diasApr!==null?`${diasApr} d`:'—'}</strong></td>`:''}
+  </tr>`;
+  }).join('')}</tbody></table></div>`;
+  const overlay=document.getElementById('modalOverlay');
+  overlay.style.display='flex';
+  const wrap=overlay.querySelector('.tbl-wrap');
+  if(wrap){wrap.scrollTop=0;wrap.scrollLeft=0;}
 }
 function descargarExcel(){
-  const data=modalRows.map(r=>({'Expediente':r.exp,'Municipio':r.municipio,'Proveedor':r.prov,'Tipología':r.tipologia,'Estado':r.estado,'F.Solicitud':r.fSol?fmtDate(r.raw[KEYS.fSolicitud]):'','F.Enviado':r.fEnv?fmtDate(r.raw[KEYS.fEnviado]):'','F.Aprobación':r.fApr?fmtDate(r.raw[KEYS.fApr]):'','Base SERVEO':r.base,'Base Subcontrata':r.baseSub,'Margen Euro':r.margenEuro,'Margen Pct':r.margenPct,'Total':r.total}));
+  const esAprobadosSinNoProcede=modalTitleText.includes('4. Presupuestos aprobados');
+  const data=modalRows.map(r=>{
+    const fila={'Expediente':r.exp,'Municipio':r.municipio,'Proveedor':r.prov,'Tipología':r.tipologia,'Estado':r.estado,'F.Solicitud':r.fSol?fmtDate(r.raw[KEYS.fSolicitud]):'','F.Enviado':r.fEnv?fmtDate(r.raw[KEYS.fEnviado]):'','F.Aprobación':r.fApr?fmtDate(r.raw[KEYS.fApr]):'','Base SERVEO':r.base,'Base Subcontrata':r.baseSub,'Margen Euro':r.margenEuro,'Margen Pct':r.margenPct,'Total':r.total};
+    if(esAprobadosSinNoProcede){
+      const dias=diasNaturalesDesdeAprobacion(r);
+      fila['Días naturales desde aprobación']=dias!==null?dias:'';
+    }
+    return fila;
+  });
   const ws=XLSX.utils.json_to_sheet(data);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Incidencias');XLSX.writeFile(wb,`${modalTitleText.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`);
 }
 function descargarPDF(){
@@ -1296,7 +1329,7 @@ function renderDashboard(){
 
   <div class="block-title"><span>2</span>Resumen general del período</div>
   <div class="kpi-grid">
-    <div class="kpi-card featured no-click">
+    <div class="kpi-card" id="kpiTotalTabla">
       <div class="kpi-icon" style="background:rgba(255,255,255,.15)"><svg fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg></div>
       <div class="kpi-label">1. Total en la tabla</div>
       <div class="kpi-value">${rawRows.length}</div>
@@ -1541,6 +1574,11 @@ function renderDashboard(){
     <div class="chart-wrap" style="height:${Math.max(260,munArr.length*45)}px"><canvas id="munChart"></canvas></div>
   </div>`:''}
   `;
+
+  const elTotalTabla = document.getElementById('kpiTotalTabla');
+  if (elTotalTabla) {
+    elTotalTabla.addEventListener('click', () => openModal('1. Total en la tabla (incluye "No procede")', filteredRows));
+  }
 
   const kpiMap={
     kpiTotalProc:{title:'2. Incidencias en el período (excluyendo "No procede")', fn:r=>r.estado!=='No procede'&&!r.tipologia.toUpperCase().includes('NO PROCEDE')},
@@ -1891,7 +1929,7 @@ document.getElementById('fichaClose').addEventListener('click',()=>document.getE
 document.getElementById('fichaOverlay').addEventListener('click',e=>{if(e.target===document.getElementById('fichaOverlay'))document.getElementById('fichaOverlay').style.display='none';});
 document.getElementById('btnDescargaExcel').addEventListener('click',descargarExcel);
 document.getElementById('btnDescargaPDF').addEventListener('click',descargarPDF);
-document.getElementById('modalBody').addEventListener('click',e=>{const el=e.target.closest('.exp-link');if(!el)return;const row=rawRows.find(r=>r.exp===el.dataset.exp);if(row)openFicha(row);});
+document.getElementById('modalBody').addEventListener('click',e=>{const el=e.target.closest('.exp-link');if(!el)return;const row=rawRows.find(r=>r.exp===el.dataset.exp);if(row){const fo=document.getElementById('fichaOverlay');fo.style.zIndex='10020';openFicha(row);fo.style.display='flex';fo.scrollTop=0;}});
 
 loadData();
 setInterval(loadData,REFRESH_MS);
