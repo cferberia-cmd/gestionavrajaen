@@ -1296,6 +1296,24 @@ function renderDashboard(){
   const pendApr=rowsProc.filter(r=>r.estado==='Pdte. aprobación');
   const facturadas=rowsProc.filter(r=>r.esFacturada||r.obraLabel==='Facturado');
 
+  // Control de visitas sobre filas filtradas por el período (punto 2) que tengan número de expediente
+  const conExpedienteVisitas = rows.filter(r => {
+    const exp = KEYS.exp ? r.raw[KEYS.exp] : r.exp;
+    return exp !== null && exp !== undefined && String(exp).trim() !== '' && String(exp).trim() !== '—';
+  });
+  const visitadasObra = conExpedienteVisitas.filter(r => {
+    const val = KEYS.obra && r.raw[KEYS.obra] !== null && r.raw[KEYS.obra] !== undefined
+      ? String(r.raw[KEYS.obra]).trim().toUpperCase()
+      : '';
+    return val.includes('VISITADO');
+  });
+  const sinVisitarObra = conExpedienteVisitas.filter(r => {
+    const val = KEYS.obra && r.raw[KEYS.obra] !== null && r.raw[KEYS.obra] !== undefined
+      ? String(r.raw[KEYS.obra]).trim()
+      : '';
+    return val === '';
+  });
+
   const munArr=Object.entries(munC).map(([n,v])=>({name:n,count:v,base:munBase[n]||0})).sort((a,b)=>b.count-a.count);
   const tipoArr=Object.entries(tipoC).map(([n,v])=>{
     const arrM=tipoMargen[n]||[0];
@@ -1376,6 +1394,22 @@ function renderDashboard(){
       <div class="kpi-label">8. IMPORTE BASE ACUMULADO</div>
       <div class="kpi-value" style="color:var(--green)">${euro(sBase)}</div>
       <div class="kpi-sub">Total c/IVA: ${euro2(sTotal)}</div>
+    </div>
+    <div class="kpi-card no-click" id="kpiVisitas">
+      <div class="kpi-icon" style="background:var(--info-light)"><svg fill="none" stroke="#457b9d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg></div>
+      <div class="kpi-label">Control de visitas</div>
+      <div style="display:flex;gap:14px;align-items:baseline;margin-bottom:4px;">
+        <div id="btnVisitadas" style="cursor:pointer;" title="Ver incidencias visitadas">
+          <div class="kpi-value" style="color:var(--green);font-size:24px">${visitadasObra.length}</div>
+          <div class="kpi-sub" style="color:var(--green);font-weight:600">Visitadas</div>
+        </div>
+        <div style="width:1px;height:28px;background:var(--border);"></div>
+        <div id="btnSinVisitar" style="cursor:pointer;" title="Ver incidencias sin visitar">
+          <div class="kpi-value" style="color:var(--warning);font-size:24px">${sinVisitarObra.length}</div>
+          <div class="kpi-sub" style="color:#c07a30;font-weight:600">Sin visitar</div>
+        </div>
+      </div>
+      <div class="kpi-sub">Según columna ESTADO OBRA</div>
     </div>
   </div>
 
@@ -1597,6 +1631,21 @@ function renderDashboard(){
     kpiSemVerde: {title:'AL DÍA: Pendiente Presupuesto (<2 días hábiles)', fn:r=>r.semaforoPpto==='verde'}
   };
   Object.entries(kpiMap).forEach(([id,{title,fn}])=>{const el=document.getElementById(id);if(el)el.addEventListener('click',()=>openModal(title,filteredRows.filter(fn)));});
+
+  const elVisitadas = document.getElementById('btnVisitadas');
+  if (elVisitadas) {
+    elVisitadas.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openModal('Incidencias visitadas (ESTADO OBRA)', visitadasObra);
+    });
+  }
+  const elSinVisitar = document.getElementById('btnSinVisitar');
+  if (elSinVisitar) {
+    elSinVisitar.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openModal('Incidencias sin visitar (ESTADO OBRA vacía)', sinVisitarObra);
+    });
+  }
 
   // Gráfico 1: Evolución mensual por proveedor/subcontrata
   if(periodosEvol.length && document.getElementById('provEvolChart')){
